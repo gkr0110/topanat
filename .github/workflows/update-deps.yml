@@ -1,0 +1,102 @@
+name: Check bioconductor-bgeedb for updates
+
+on:
+  schedule:
+    - cron: '0 8 1 * *'   # First day of every month at 08:00 UTC
+  workflow_dispatch:        # Allow manual trigger from GitHub Actions UI
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch latest bioconductor-bgeedb version from bioconda
+        id: latest
+        run: |
+          VERSION=$(curl -sf "https://api.anaconda.org/package/bioconda/bioconductor-bgeedb" \
+            | python3 -c "import sys, json; print(json.load(sys.stdin)['latest_version'])")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Latest: $VERSION"
+
+      - name: Read current version from topanat.xml
+        id: current
+        run: |
+          VERSION=$(grep -oP '(?<=<token name="@TOOL_VERSION@">)[^<]+' topanat.xml)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Current: $VERSION"
+
+      - name: Compare versions
+        id: diff
+        run: |
+          if [ "${{ steps.latest.outputs.version }}" != "${{ steps.current.outputs.version }}" ]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+            echo "Update available: ${{ steps.current.outputs.version }} → ${{ steps.latest.outputs.version }}"
+          else
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+            echo "Already up to date (${{ steps.current.outputs.version }}), nothing to do."
+          fi
+
+      - name: Bump version in topanat.xml
+        if: steps.diff.outputs.needed == 'true'
+        env:
+          OLD: ${{ steps.current.outputs.version }}
+          NEW: ${{ steps.latest.outputs.version }}
+        run: |
+          python3 - <<'EOF'
+          import os, re
+
+          old = os.environ["OLD"]
+          new = os.environ["NEW"]
+
+          with open("topanat.xml") as f:
+              content = f.read()
+
+          # Bump @TOOL_VERSION@ macro
+          content = content.replace(
+              f'<token name="@TOOL_VERSION@">{old}</token>',
+              f'<token name="@TOOL_VERSION@">{new}</token>',
+          )
+          # Bump requirement version
+          content = content.replace(
+              f'<requirement type="package" version="{old}">bioconductor-bgeedb</requirement>',
+              f'<requirement type="package" version="{new}">bioconductor-bgeedb</requirement>',
+          )
+
+          with open("topanat.xml", "w") as f:
+              f.write(content)
+
+          print(f"Updated topanat.xml: {old} → {new}")
+          EOF
+
+      - name: Open Pull Request
+        if: steps.diff.outputs.needed == 'true'
+        uses: peter-evans/create-pull-request@v6
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: update/bioconductor-bgeedb-${{ steps.latest.outputs.version }}
+          title: "chore(deps): bump bioconductor-bgeedb ${{ steps.current.outputs.version }} → ${{ steps.latest.outputs.version }}"
+          body: |
+            Automated monthly dependency check found a new release.
+
+            | Package | Old | New |
+            |---------|-----|-----|
+            | bioconductor-bgeedb | `${{ steps.current.outputs.version }}` | `${{ steps.latest.outputs.version }}` |
+
+            ### Before merging
+            - [ ] Review the [BgeeDB Bioconductor changelog](https://bioconductor.org/packages/release/bioc/html/BgeeDB.html) for breaking API changes
+            - [ ] Run the planemo test locally:
+              ```bash
+              planemo test --dependency_resolvers_config_file dependency_resolvers_conf.xml --test_timeout 300 topanat.xml
+              ```
+            - [ ] Update `test-data/expected_results_test*.tsv` if the Bgee data format changed
+            - [ ] After merging, publish to ToolShed:
+              ```bash
+              planemo shed_update --shed_target toolshed
+              ```
+          commit-message: "chore(deps): bump bioconductor-bgeedb to ${{ steps.latest.outputs.version }}"
+          labels: dependencies

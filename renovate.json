@@ -1,0 +1,29 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "regexManagers": [
+    {
+      "fileMatch": ["^topanat\\.xml$"],
+      "matchStrings": [
+        "<token name=\"@TOOL_VERSION@\">(?<currentValue>[^<]+)</token>"
+      ],
+      "depNameTemplate": "bioconductor-bgeedb",
+      "datasourceTemplate": "conda",
+      "registryUrlTemplate": "https://api.anaconda.org/package/bioconda"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchDatasources": ["conda"],
+      "labels": ["dependencies", "bioconda"],
+      "schedule": ["on the 1st day of the month"],
+      "prBodyNotes": [
+        "### Checklist before merging",
+        "- [ ] Review [BgeeDB release notes](https://bioconductor.org/packages/release/bioc/html/BgeeDB.html) for breaking API changes",
+        "- [ ] Run `planemo test --dependency_resolvers_config_file dependency_resolvers_conf.xml --test_timeout 300 topanat.xml`",
+        "- [ ] Update `test-data/expected_results_test*.tsv` if Bgee data format changed",
+        "- [ ] Run `planemo shed_update --shed_target toolshed` after merging"
+      ]
+    }
+  ]
+}
