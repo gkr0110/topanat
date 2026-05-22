@@ -1,0 +1,23 @@
+name: topanat
+owner: gkr0110
+description: >
+  GO-like enrichment of anatomical terms and cell types for a gene list, using
+  curated expression data from the Bgee database (BgeeDB R package / topGO).
+  Identifies anatomical structures and cell types over-represented in a
+  foreground gene set compared to a background.
+long_description: >
+  TopAnat performs anatomical enrichment analysis using curated, normal
+  expression data from Bgee, integrated from bulk RNA-seq, single-cell RNA-seq,
+  and Affymetrix microarray experiments across many animal species. It maps
+  genes to anatomical entities (UBERON ontology) and cell types (CL ontology)
+  based on where they are expressed, then applies topGO-based enrichment tests
+  with support for multiple decorrelation algorithms (classic, elim, weight,
+  weight01, lea, parentchild). Typical use: identify tissues or cell types
+  where a set of differentially expressed or disease-associated genes is
+  preferentially expressed.
+homepage_url: https://www.bgee.org/analysis/top-anat
+remote_repository_url: https://github.com/gkr0110/topanat
+type: unrestricted
+categories:
+  - Transcriptomics
+  - Sequence Analysis

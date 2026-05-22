@@ -1,0 +1,12 @@
+.DS_Store
+tool_test_output.html
+tool_test_output.json
+__pycache__/
+*.pyc
+.Rhistory
+.RData
+
+# Bgee cache files created during local testing / direct R runs
+*_Bgee_*/
+release.tsv
+species_Bgee_*.tsv
