@@ -38,7 +38,7 @@ jobs:
             echo "Update available: ${{ steps.current.outputs.version }} → ${{ steps.latest.outputs.version }}"
           else
             echo "needed=false" >> "$GITHUB_OUTPUT"
-            echo "Already up to date (${{ steps.current.outputs.version }}), nothing to do."
+            echo "Already up to date, nothing to do."
           fi
 
       - name: Bump version in topanat.xml
@@ -48,7 +48,7 @@ jobs:
           NEW: ${{ steps.latest.outputs.version }}
         run: |
           python3 - <<'EOF'
-          import os, re
+          import os
 
           old = os.environ["OLD"]
           new = os.environ["NEW"]
@@ -56,12 +56,10 @@ jobs:
           with open("topanat.xml") as f:
               content = f.read()
 
-          # Bump @TOOL_VERSION@ macro
           content = content.replace(
               f'<token name="@TOOL_VERSION@">{old}</token>',
               f'<token name="@TOOL_VERSION@">{new}</token>',
           )
-          # Bump requirement version
           content = content.replace(
               f'<requirement type="package" version="{old}">bioconductor-bgeedb</requirement>',
               f'<requirement type="package" version="{new}">bioconductor-bgeedb</requirement>',
@@ -72,6 +70,50 @@ jobs:
 
           print(f"Updated topanat.xml: {old} → {new}")
           EOF
+
+      - name: Install R and BgeeDB
+        if: steps.diff.outputs.needed == 'true'
+        run: |
+          sudo apt-get install -y r-base
+          sudo Rscript -e "install.packages('BiocManager', repos='https://cloud.r-project.org')"
+          sudo Rscript -e "BiocManager::install('BgeeDB', ask=FALSE)"
+          sudo Rscript -e "install.packages('getopt', repos='https://cloud.r-project.org')"
+          pip install planemo
+
+      - name: Run planemo test
+        if: steps.diff.outputs.needed == 'true'
+        id: test
+        run: |
+          set +e
+          OUTPUT=$(planemo test \
+            --dependency_resolvers_config_file dependency_resolvers_conf.xml \
+            --test_timeout 300 \
+            topanat.xml 2>&1)
+          EXIT_CODE=$?
+
+          echo "$OUTPUT" > /tmp/test_output.txt
+
+          SUMMARY=$(echo "$OUTPUT" | grep -E "passed|failed" | tail -3)
+
+          if [ $EXIT_CODE -eq 0 ]; then
+            echo "status=passed" >> "$GITHUB_OUTPUT"
+            echo "badge=✅ Tests passed" >> "$GITHUB_OUTPUT"
+          else
+            echo "status=failed" >> "$GITHUB_OUTPUT"
+            echo "badge=❌ Tests failed" >> "$GITHUB_OUTPUT"
+          fi
+
+          {
+            echo "summary<<EOF"
+            echo "$SUMMARY"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "log<<EOF"
+            echo "$OUTPUT" | tail -40
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Open Pull Request
         if: steps.diff.outputs.needed == 'true'
@@ -87,12 +129,33 @@ jobs:
             |---------|-----|-----|
             | bioconductor-bgeedb | `${{ steps.current.outputs.version }}` | `${{ steps.latest.outputs.version }}` |
 
-            ### Before merging
-            - [ ] Review the [BgeeDB Bioconductor changelog](https://bioconductor.org/packages/release/bioc/html/BgeeDB.html) for breaking API changes
-            - [ ] Run the planemo test locally:
-              ```bash
-              planemo test --dependency_resolvers_config_file dependency_resolvers_conf.xml --test_timeout 300 topanat.xml
-              ```
+            ---
+
+            ## Pre-merge test result
+
+            ${{ steps.test.outputs.badge }}
+
+            > **Note:** This test downloads live expression data from the Bgee API — results may vary slightly between runs due to upstream data updates.
+
+            ```
+            ${{ steps.test.outputs.summary }}
+            ```
+
+            <details>
+            <summary>Full planemo test output</summary>
+
+            ```
+            ${{ steps.test.outputs.log }}
+            ```
+
+            </details>
+
+            ---
+
+            ${{ steps.test.outputs.status == 'passed' && '**✅ Safe to merge** — tests pass with the new version.' || '**❌ Do not merge** — tests failed. Review the output above and check the [BgeeDB changelog](https://bioconductor.org/packages/release/bioc/html/BgeeDB.html) for breaking API changes.' }}
+
+            ### Remaining checklist
+            - [ ] Review [BgeeDB Bioconductor release notes](https://bioconductor.org/packages/release/bioc/html/BgeeDB.html) for breaking changes
             - [ ] Update `test-data/expected_results_test*.tsv` if the Bgee data format changed
             - [ ] After merging, publish to ToolShed:
               ```bash
