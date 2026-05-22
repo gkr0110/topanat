@@ -1,5 +1,5 @@
 name: topanat
-owner: gkr0110
+owner: govind
 description: >
   GO-like enrichment of anatomical terms and cell types for a gene list, using
   curated expression data from the Bgee database (BgeeDB R package / topGO).
