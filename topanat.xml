@@ -17,7 +17,7 @@
     </xrefs>
     <requirements>
         <requirement type="package" version="2.38.1">bioconductor-bgeedb</requirement>
-        <requirement type="package" version="1.20.3">r-getopt</requirement>
+        <requirement type="package">r-getopt</requirement>
     </requirements>
     <version_command><![CDATA[
 echo $(R --version | grep version | grep -v GNU)", BgeeDB version" $(R --vanilla --slave -e "library(BgeeDB); cat(sessionInfo()\$otherPkgs\$BgeeDB\$Version)" 2> /dev/null | grep -v -i "WARNING: ")
