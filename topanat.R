@@ -39,27 +39,35 @@ options(show.error.messages = TRUE, error = function() {
 loc <- Sys.setlocale("LC_MESSAGES", "en_US.UTF-8")
 
 library(methods, quietly = TRUE, warn.conflicts = FALSE)
-library(getopt,  quietly = TRUE, warn.conflicts = FALSE)
 library(BgeeDB,  quietly = TRUE, warn.conflicts = FALSE)
 
 ################################################################################
 ### Argument parsing
 ################################################################################
 
-spec <- matrix(c(
-    "species",    "s", 1, "character",
-    "dataTypes",  "d", 2, "character",
-    "stageId",    "t", 2, "character",
-    "fgFile",     "f", 1, "character",
-    "bgFile",     "b", 2, "character",
-    "algorithm",  "a", 2, "character",
-    "statistics", "S", 2, "character",
-    "nodeSize",   "n", 2, "integer",
-    "confidence", "c", 2, "character",
-    "resultFile", "r", 1, "character"
-), byrow = TRUE, ncol = 4)
+parse_args <- function() {
+    argv <- commandArgs(trailingOnly = TRUE)
+    opt  <- list()
+    i <- 1L
+    while (i <= length(argv)) {
+        if (grepl("^--", argv[i])) {
+            key <- sub("^--", "", argv[i])
+            if (i < length(argv) && !grepl("^--", argv[i + 1L])) {
+                opt[[key]] <- argv[i + 1L]
+                i <- i + 2L
+            } else {
+                opt[[key]] <- TRUE
+                i <- i + 1L
+            }
+        } else {
+            i <- i + 1L
+        }
+    }
+    opt
+}
 
-opt <- getopt(spec)
+opt <- parse_args()
+if (!is.null(opt$nodeSize)) opt$nodeSize <- as.integer(opt$nodeSize)
 
 # Validate required arguments
 if (is.null(opt$species))    stop("--species is required (e.g. Homo_sapiens)")

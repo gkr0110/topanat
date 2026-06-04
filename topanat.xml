@@ -17,7 +17,6 @@
     </xrefs>
     <requirements>
         <requirement type="package" version="2.38.1">bioconductor-bgeedb</requirement>
-        <requirement type="package">r-getopt</requirement>
         <container type="docker">quay.io/biocontainers/bioconductor-bgeedb:2.38.1--r45hdfd78af_0</container>
     </requirements>
     <version_command><![CDATA[
