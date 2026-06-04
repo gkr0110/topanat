@@ -18,6 +18,7 @@
     <requirements>
         <requirement type="package" version="2.38.1">bioconductor-bgeedb</requirement>
         <requirement type="package">r-getopt</requirement>
+        <container type="docker">quay.io/biocontainers/bioconductor-bgeedb:2.38.1--r45hdfd78af_0</container>
     </requirements>
     <version_command><![CDATA[
 echo $(R --version | grep version | grep -v GNU)", BgeeDB version" $(R --vanilla --slave -e "library(BgeeDB); cat(sessionInfo()\$otherPkgs\$BgeeDB\$Version)" 2> /dev/null | grep -v -i "WARNING: ")
